@@ -58,10 +58,12 @@ webcam:
   crop: null   # full uncropped view (no zoom)
   output_width: 1280   # upscale the crop to this width for display
   jpeg_quality: 90
-  # Password-protect /livecam + /stream (Basic Auth). The secret is NOT kept
-  # here (this repo is public) — set it via the BIRDGALLERY_CAM_PASSWORD env
-  # var, which systemd loads from an untracked EnvironmentFile on the Pi. Leave
-  # auth_password null; if you ever do set it here it works, but will be public.
+  # Password-protect /livecam + /stream behind a styled login page. The secret
+  # is NOT kept here (this repo is public) — set it via the
+  # BIRDGALLERY_CAM_PASSWORD env var, which systemd loads from an untracked
+  # EnvironmentFile on the Pi. auth_user is the name shown on the login form.
+  # Leave auth_password null; if you ever do set it here it works, but will be
+  # public. With no password set, the cam is open (no login).
   auth_user: bird
   auth_password: null
 

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Cam — sign in</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .login-wrap {
+      max-width: 23rem;
+      margin: 3rem auto 0;
+    }
+    .login-card {
+      /* same embossed plate-mark as the gallery / cam frame */
+      background: var(--paper-lit);
+      outline: 1px solid var(--mark-soft);
+      outline-offset: 5px;
+      box-shadow: 0 0 0 7px var(--paper), 0 0 0 8px var(--mark);
+      padding: 2.4rem 2rem 2.1rem;
+    }
+    .login-intro {
+      margin: 0 0 1.6rem;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .66rem;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--data);
+    }
+    .login-card label {
+      display: block;
+      margin-bottom: 1.1rem;
+      font-family: var(--mono);
+      font-size: .62rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--data);
+    }
+    .login-card input {
+      display: block;
+      width: 100%;
+      margin-top: .45rem;
+      padding: .6rem .7rem;
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--mark);
+      border-radius: 0;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .login-card input:focus { border-color: var(--ink); }
+    .login-card input[readonly] { color: var(--ink-soft); cursor: default; }
+    .login-btn {
+      width: 100%;
+      margin-top: .4rem;
+      padding: .62rem .85rem;
+      font-family: var(--mono);
+      font-size: .7rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: var(--paper-lit);
+      border: 1px solid var(--mark);
+      outline: 1px solid var(--mark-soft);
+      outline-offset: 3px;
+      cursor: pointer;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .login-btn:hover {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+    .login-error {
+      margin: 0 0 1.2rem;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .64rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--rare);
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <p class="eyebrow">the singh family's</p>
+    <h1>Backyard Visitors</h1>
+    <p class="dateline">
+      <a href="/">gallery</a>
+      &nbsp;&middot;&nbsp; <a href="/tree">listen</a>
+      &nbsp;&middot;&nbsp; <a href="/collage">leaderboard</a>
+    </p>
+    <div class="rule"></div>
+  </header>
+
+  <main>
+    <div class="login-wrap">
+      <div class="login-card">
+        <p class="login-intro">the live cam is private &middot; please sign in</p>
+        {% if error %}<p class="login-error">{{ error }}</p>{% endif %}
+        <form method="post" action="{{ url_for('livecam_login') }}" autocomplete="on">
+          <input type="hidden" name="next" value="{{ next }}">
+          <label>Keeper
+            <input name="username" value="{{ cam_user }}" autocomplete="username" readonly>
+          </label>
+          <label>Password
+            <input name="password" type="password" autocomplete="current-password" autofocus required>
+          </label>
+          <button type="submit" class="login-btn">Enter</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer><div class="rule"></div><p>BirdNET-Go &middot; plates after J. J. Audubon's <i>Birds of America</i></p></footer>
+</body>
+</html>

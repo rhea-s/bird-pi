@@ -9,6 +9,10 @@ Routes:
   /api/tree.json    tree data as JSON, each bird tagged with size + position
   /plate/<name>     serves a cached plate image
   /generated/<name> serves a generated transparent cutout
+  /livecam          live webcam page (gated by a styled login when a password is set)
+  /livecam/login    styled login form for the live cam
+  /livecam/logout   clears the live-cam session
+  /stream           MJPEG webcam feed (same gate as /livecam)
   /healthz          liveness check
 
 A background PlateFetcher (see platefetcher.py) is started alongside the app so
@@ -18,14 +22,15 @@ request path, so requests never block on the network. Disable it with
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import time
 from dataclasses import asdict
-
+from datetime import timedelta
 from functools import wraps
 
-from flask import (Flask, Response, abort, jsonify, render_template, request,
-                   send_from_directory)
+from flask import (Flask, Response, abort, jsonify, redirect, render_template,
+                   request, send_from_directory, session, url_for)
 
 from . import config as cfgmod
 from . import gallery as gallerymod
@@ -51,6 +56,25 @@ def create_app(cfg: cfgmod.Config | None = None, *,
     # so edits to tree.html/gallery.html won't show until the process restarts.
     app.config["TEMPLATES_AUTO_RELOAD"] = True
     app.jinja_env.auto_reload = True
+
+    # Live-cam credentials. Password comes from BIRDGALLERY_CAM_PASSWORD if set,
+    # else webcam.auth_password in config; when neither is set the cam is open.
+    _cam_user = getattr(getattr(cfg, "webcam", None), "auth_user", "bird")
+    _cam_pass = os.environ.get("BIRDGALLERY_CAM_PASSWORD") \
+        or getattr(getattr(cfg, "webcam", None), "auth_password", None)
+
+    # Signed session cookies (the live-cam login) need a stable secret_key.
+    # Deriving it from the cam password keeps sessions valid across restarts
+    # with no extra secret to manage; BIRDGALLERY_SECRET_KEY overrides it, and a
+    # random key is the last resort (sessions then reset on restart).
+    app.secret_key = (
+        os.environ.get("BIRDGALLERY_SECRET_KEY")
+        or (hashlib.sha256(("birdgallery:" + _cam_pass).encode()).hexdigest()
+            if _cam_pass else None)
+        or os.urandom(32)
+    )
+    app.permanent_session_lifetime = timedelta(days=30)  # stay logged in ~1 month
+
     pdir = cfgmod.plates_dir(cfg)
     # generated cutouts live alongside the plates, in illustrations/generated/
     gdir = getattr(getattr(cfg, "plates", None), "generated_dir", None) \
@@ -209,24 +233,16 @@ def create_app(cfg: cfgmod.Config | None = None, *,
             abort(404)
         return send_from_directory(sdir, safe, max_age=3600)
 
-    # Live-cam gate. The password comes from BIRDGALLERY_CAM_PASSWORD if set,
-    # else webcam.auth_password in config. When neither is set the cam stays
-    # open. One Basic-Auth realm covers both /livecam and /stream, so the
-    # browser authenticates once for the page and reuses it for the <img> feed.
-    _cam_user = getattr(getattr(cfg, "webcam", None), "auth_user", "bird")
-    _cam_pass = os.environ.get("BIRDGALLERY_CAM_PASSWORD") \
-        or getattr(getattr(cfg, "webcam", None), "auth_password", None)
-
+    # Live-cam gate. When a password is set, /livecam and /stream require a
+    # session cookie dropped by the styled /livecam/login form; unauthenticated
+    # requests redirect there. The cookie covers both routes, so the embedded
+    # <img> feed rides along on the same origin with no second prompt. When no
+    # password is set the cam is open. (_cam_user/_cam_pass resolved above.)
     def require_cam_auth(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
-            if _cam_pass:
-                auth = request.authorization
-                if not (auth and auth.username == _cam_user
-                        and auth.password == _cam_pass):
-                    return Response(
-                        "Authentication required.", 401,
-                        {"WWW-Authenticate": 'Basic realm="Live Cam"'})
+            if _cam_pass and not session.get("cam_authed"):
+                return redirect(url_for("livecam_login", next=request.path))
             return view(*args, **kwargs)
         return wrapped
 
@@ -236,6 +252,30 @@ def create_app(cfg: cfgmod.Config | None = None, *,
         cam = app.extensions.get("webcam")
         return render_template("livecam.html", enabled=cam is not None,
                                refresh=cfg.web.refresh_seconds)
+
+    @app.route("/livecam/login", methods=["GET", "POST"])
+    def livecam_login():
+        if not _cam_pass:                       # cam is open; nothing to log into
+            return redirect(url_for("livecam"))
+        nxt = request.values.get("next") or url_for("livecam")
+        # Only same-site paths: must start with a single "/" (reject "//host"
+        # and "/\host" protocol-relative URLs that browsers treat as absolute).
+        if not nxt.startswith("/") or nxt.startswith(("//", "/\\")):
+            nxt = url_for("livecam")
+        error = None
+        if request.method == "POST":
+            if request.form.get("password") == _cam_pass:
+                session.permanent = True
+                session["cam_authed"] = True
+                return redirect(nxt)
+            error = "That password doesn't match. Try again."
+        return render_template("login.html", cam_user=_cam_user,
+                               error=error, next=nxt)
+
+    @app.route("/livecam/logout")
+    def livecam_logout():
+        session.pop("cam_authed", None)
+        return redirect(url_for("livecam_login"))
 
     @app.route("/stream")
     @require_cam_auth
