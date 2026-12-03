@@ -4,9 +4,13 @@ After=network.target
 
 [Service]
 Type=simple
-User=pi
-WorkingDirectory=/home/pi/birdgallery
-ExecStart=/home/pi/.virtualenvs/pimoroni/bin/python run_web.py
+User=rhea
+WorkingDirectory=/home/rhea/birdgallery-pi
+# Secrets (e.g. BIRDGALLERY_CAM_PASSWORD for the live-cam login) live here, not
+# in the repo. The leading '-' makes it optional so startup won't fail if the
+# file is absent. Create it on the Pi: see birdgallery.env.example.
+EnvironmentFile=-/home/rhea/birdgallery-pi/birdgallery.env
+ExecStart=/home/rhea/.virtualenvs/pimoroni/bin/python run_web.py
 Restart=on-failure
 RestartSec=10
 

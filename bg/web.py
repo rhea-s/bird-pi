@@ -19,9 +19,12 @@ request path, so requests never block on the network. Disable it with
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import asdict
 
-from flask import (Flask, abort, jsonify, render_template, request,
+from functools import wraps
+
+from flask import (Flask, Response, abort, jsonify, render_template, request,
                    send_from_directory)
 
 from . import config as cfgmod
@@ -206,6 +209,58 @@ def create_app(cfg: cfgmod.Config | None = None, *,
             abort(404)
         return send_from_directory(sdir, safe, max_age=3600)
 
+    # Live-cam gate. The password comes from BIRDGALLERY_CAM_PASSWORD if set,
+    # else webcam.auth_password in config. When neither is set the cam stays
+    # open. One Basic-Auth realm covers both /livecam and /stream, so the
+    # browser authenticates once for the page and reuses it for the <img> feed.
+    _cam_user = getattr(getattr(cfg, "webcam", None), "auth_user", "bird")
+    _cam_pass = os.environ.get("BIRDGALLERY_CAM_PASSWORD") \
+        or getattr(getattr(cfg, "webcam", None), "auth_password", None)
+
+    def require_cam_auth(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if _cam_pass:
+                auth = request.authorization
+                if not (auth and auth.username == _cam_user
+                        and auth.password == _cam_pass):
+                    return Response(
+                        "Authentication required.", 401,
+                        {"WWW-Authenticate": 'Basic realm="Live Cam"'})
+            return view(*args, **kwargs)
+        return wrapped
+
+    @app.route("/livecam")
+    @require_cam_auth
+    def livecam():
+        cam = app.extensions.get("webcam")
+        return render_template("livecam.html", enabled=cam is not None,
+                               refresh=cfg.web.refresh_seconds)
+
+    @app.route("/stream")
+    @require_cam_auth
+    def stream():
+        cam = app.extensions.get("webcam")
+        if cam is None:
+            abort(404)
+        fps = getattr(getattr(cfg, "webcam", None), "fps", 10)
+        interval = 1.0 / max(1, fps)
+        # ?debug=1 streams the full frame with a grid + crop box drawn on it,
+        # for dialing in the webcam.crop fractions in config.yaml.
+        debug = request.args.get("debug") in ("1", "true", "yes")
+        frame_source = cam.debug_jpeg if debug else (lambda: cam.latest_jpeg)
+
+        def generate():
+            while True:
+                frame = frame_source()
+                if frame:
+                    yield (b'--frame\r\nContent-Type: image/jpeg\r\n\r\n'
+                           + frame + b'\r\n')
+                time.sleep(interval)
+
+        return Response(generate(),
+                        mimetype='multipart/x-mixed-replace; boundary=frame')
+
     @app.route("/healthz")
     def healthz():
         return "ok", 200
@@ -238,5 +293,27 @@ def create_app(cfg: cfgmod.Config | None = None, *,
                 interval_s=interval)
         except Exception as exc:  # never let songs break app startup
             app.logger.warning("song fetcher not started: %s", exc)
+
+    # Start live webcam capture if enabled. Uses a background thread (like
+    # the plate fetcher) so only one VideoCapture handle is open, shared
+    # across all concurrent /stream clients.
+    webcam_enable = getattr(getattr(cfg, "webcam", None), "enabled", False)
+    if webcam_enable:
+        try:
+            from .webcam import WebcamStream
+            cam = WebcamStream(
+                device=getattr(cfg.webcam, "device", 0),
+                fps=getattr(cfg.webcam, "fps", 10),
+                width=getattr(cfg.webcam, "width", 1920),
+                height=getattr(cfg.webcam, "height", 1080),
+                fourcc=getattr(cfg.webcam, "fourcc", "MJPG"),
+                crop=getattr(cfg.webcam, "crop", None),
+                output_width=getattr(cfg.webcam, "output_width", 1280),
+                jpeg_quality=getattr(cfg.webcam, "jpeg_quality", 90),
+            )
+            cam.start()
+            app.extensions["webcam"] = cam
+        except Exception as exc:
+            app.logger.warning("webcam not started: %s", exc)
 
     return app

@@ -3,3 +3,4 @@ __pycache__/
 illustrations/*
 !illustrations/.gitkeep
 eink_out.png
+birdgallery.env

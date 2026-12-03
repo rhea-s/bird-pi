@@ -26,7 +26,8 @@ def main():
     app = create_app(cfg)
     print(f"Serving on http://{cfg.web.host}:{cfg.web.port}  "
           f"(BirdNET-Go at {cfg.birdnet.base_url})")
-    app.run(host=cfg.web.host, port=cfg.web.port, debug=False)
+    from waitress import serve
+    serve(app, host=cfg.web.host, port=cfg.web.port, threads=16)
 
 
 if __name__ == "__main__":

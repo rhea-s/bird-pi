@@ -61,6 +61,25 @@ class WebCfg:
 
 
 @dataclass
+class WebcamCfg:
+    enabled: bool = False
+    device: int = 0      # /dev/video0 for the first USB webcam
+    fps: int = 10
+    width: int = 1920            # capture at max MJPG resolution
+    height: int = 1080
+    fourcc: str = "MJPG"         # force MJPG so 1080p works at fps > 5 on USB 2.0
+    crop: list | None = None     # [left, top, w, h] as fractions; None = full frame
+    output_width: int = 1280     # upscale the crop to this width for the stream
+    jpeg_quality: int = 90
+    # Password-protect /livecam + /stream with HTTP Basic Auth. Leave
+    # auth_password null (or set the BIRDGALLERY_CAM_PASSWORD env var empty) to
+    # leave the cam open. The env var, if set, overrides auth_password so the
+    # secret need not live in config.yaml.
+    auth_user: str = "bird"
+    auth_password: str | None = None
+
+
+@dataclass
 class EinkCfg:
     width: int = 800
     height: int = 480
@@ -94,6 +113,7 @@ class Config:
     plates: PlatesCfg = field(default_factory=PlatesCfg)
     web: WebCfg = field(default_factory=WebCfg)
     eink: EinkCfg = field(default_factory=EinkCfg)
+    webcam: WebcamCfg = field(default_factory=WebcamCfg)
     # Absolute path of the project root, filled in at load time.
     root: str = "."
 

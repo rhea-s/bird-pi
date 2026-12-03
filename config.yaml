@@ -6,7 +6,7 @@ birdnet:
   # Where BirdNET-Go's web server is reachable from this machine.
   # If birdgallery runs ON the Pi, localhost is fine. If it runs on your
   # laptop, point at the Pi, e.g. http://birdpi.local:8080
-  base_url: "http://raspbirdy-pi.local:8080"
+  base_url: "http://localhost:8080"
   # BirdNET-Go writes timestamps in the Pi's local time. Leave true unless
   # your instance is configured for UTC.
   timezone_is_local: true
@@ -44,15 +44,51 @@ web:
   port: 8000
   refresh_seconds: 60      # how often the page re-pulls detections
 
+webcam:
+  enabled: true
+  device: 0         # /dev/video0 — the first USB webcam
+  fps: 10
+  width: 1920       # capture at the camera's max MJPG resolution
+  height: 1080
+  fourcc: "MJPG"    # force MJPG; YUYV caps 1080p at 5fps on USB 2.0
+  # Zoom to the feeder + ground beneath it. Fractions of the full frame:
+  # [left, top, width, height]. Tune live with /stream?debug=1 (draws a grid
+  # + this box over the full frame), then edit these and restart. Set to null
+  # (or remove) to serve the full uncropped view.
+  crop: null   # full uncropped view (no zoom)
+  output_width: 1280   # upscale the crop to this width for display
+  jpeg_quality: 90
+  # Password-protect /livecam + /stream (Basic Auth). The secret is NOT kept
+  # here (this repo is public) — set it via the BIRDGALLERY_CAM_PASSWORD env
+  # var, which systemd loads from an untracked EnvironmentFile on the Pi. Leave
+  # auth_password null; if you ever do set it here it works, but will be public.
+  auth_user: bird
+  auth_password: null
+
 eink:
-  width: 480               # collage is portrait; push() rotates to the 800×480 panel
-  height: 800
-  layout: "collage"        # grid | collage | specimen
-  palette: "rgb"           # bw | gray16 | acep7 | rgb  (rgb = passthrough; let Inky dither)
+  # width/height are the panel's NATIVE pixels (a landscape 800×480 panel).
+  # Each layout picks its own orientation from these: 'plates' composes
+  # portrait and push() rotates it to the panel; 'collage' composes landscape
+  # and is pushed as-is. So you never edit these to change orientation.
+  width: 800
+  height: 480
+  layout: "collage"         # plates | grid | collage | specimen
+  palette: "acep7"           # bw | gray16 | acep7 | rgb  (rgb = passthrough; let Inky dither)
   saturation: 0.6          # inky driver only; raise for punchier e-ink colour (0..1)
-  columns: 3               # gallery grid (grid layout only)
-  rows: 2                  # gallery grid (grid layout only)
-  driver: "save"           # save | waveshare | inky   (keep on save until the preview looks right)
+  # --- plates layout (run_eink.py) ---
+  plate_cols: 2            # plates grid columns (2×2 = four portrait plates)
+  plate_rows: 2            # plates grid rows
+  plate_cycle: false       # advance through recent birds each refresh (great with --loop)
+  plate_trim: true         # crop paper margins so the bird fills the cell
+  # --- collage layout (preview_collage.py) ---
+  collage_header: false    # draw the "Heard Today" / date masthead
+  collage_latin: false     # scientific-name line under each bird
+  collage_meta: false      # count / last-heard / rarity line under each bird
+  collage_sort: "recent"   # recent | rarest
+  # --- grid layout only ---
+  columns: 3
+  rows: 2
+  driver: "inky"           # save | waveshare | inky   (keep on save until the preview looks right)
   output_png: "eink_out.png"
   # Only used when driver: waveshare. Match your panel's driver module.
   waveshare_module: "waveshare_epd.epd7in5_V2"

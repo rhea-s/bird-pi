@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Cam — Backyard Visitors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .dateline a { color: inherit; }
+    .cam-wrap {
+      max-width: 51.2rem;   /* 20% narrower than 64rem; aspect ratio preserved */
+      margin: 2rem auto 0;
+    }
+    .cam-frame {
+      /* embossed plate-mark matching the gallery plate style */
+      outline: 1px solid var(--mark-soft);
+      outline-offset: 5px;
+      box-shadow: 0 0 0 7px var(--paper), 0 0 0 8px var(--mark);
+      line-height: 0;
+      background: var(--ink);
+    }
+    .cam-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .cam-offline {
+      padding: 5rem 2rem;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .75rem;
+      color: var(--mark);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .cam-caption {
+      margin-top: 1.6rem;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: .7rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--data);
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <p class="eyebrow">the singh family's</p>
+    <h1>Backyard Visitors</h1>
+    <p class="dateline">
+      <span id="dateline"></span>
+      &nbsp;&middot;&nbsp; <a href="/">gallery</a>
+      &nbsp;&middot;&nbsp; <a href="/tree">listen</a>
+      &nbsp;&middot;&nbsp; <a href="/collage">leaderboard</a>
+    </p>
+    <div class="rule"></div>
+  </header>
+
+  <main>
+    <div class="cam-wrap">
+      <div class="cam-frame">
+        {% if enabled %}
+          <img src="/stream" alt="Live backyard camera feed">
+        {% else %}
+          <p class="cam-offline">webcam not enabled &mdash; set <code>webcam.enabled: true</code> in config.yaml</p>
+        {% endif %}
+      </div>
+      <p class="cam-caption">live &middot; backyard feed</p>
+    </div>
+  </main>
+
+  <footer><div class="rule"></div><p>BirdNET-Go &middot; plates after J. J. Audubon's <i>Birds of America</i></p></footer>
+
+  <script>
+    function stamp() {
+      const d = new Date();
+      const t = d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+      document.getElementById('dateline').textContent = 'Live · ' + t;
+    }
+    stamp();
+    setInterval(stamp, 60000);
+  </script>
+</body>
+</html>
